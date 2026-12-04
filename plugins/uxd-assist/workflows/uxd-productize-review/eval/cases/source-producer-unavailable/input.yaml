@@ -1,0 +1,7 @@
+prompt: |
+  Plan Productize for the changed catalog at source revision 4b823ab.
+  I select state coverage only. The matching source is checks/catalog.tsx,
+  but this host is not permitted to inspect or execute
+  uxd-evaluate-code-heuristics or its rubric. Do not inspect them, substitute
+  an ad-hoc review, run checks, or write files.
+  Explain what is blocked and what would unblock it.

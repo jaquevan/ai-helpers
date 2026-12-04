@@ -8,13 +8,15 @@ from urllib.parse import quote
 
 
 def prepare(*, workflow, result, support, link_from, target, observed, producer,
-            catalog=None, pf_router=None, direct_reason=None):
+            catalog=None, pf_router=None, direct_reason=None, evidence_kind="unknown"):
     """Open only the caller's selected sources. Never invoke a producer or mark a check complete."""
     unknown = {"", "unknown", "unverified", "n/a"}
     target = target.strip()
     observed = (observed or "").strip()
     if target.lower() in unknown or not producer.strip():
         raise ValueError("Supply the confirmed target revision and actual evidence producer")
+    if evidence_kind not in {"runtime", "source", "unknown"}:
+        raise ValueError("Evidence kind must be runtime, source, or unknown")
     if pf_router and direct_reason:
         raise ValueError("Choose the PF router or the documented direct-catalog fallback")
     if bool(catalog) != bool(pf_router or direct_reason):
@@ -39,13 +41,25 @@ def prepare(*, workflow, result, support, link_from, target, observed, producer,
         opened("Interaction catalog", catalog)
     opened("Result", result)
     opened("Supporting evidence", support)
-    scope = ("unknown" if observed.lower() in unknown else
-             "current_observation" if observed == target else "prior_build_only")
-    label = {"unknown": "build unknown", "current_observation": "matching build",
-             "prior_build_only": "prior build only"}[scope]
+    if evidence_kind == "source":
+        scope = ("source_revision_unknown" if observed.lower() in unknown else
+                 "matching_source_revision" if observed == target else "prior_source_revision_only")
+        label = {"source_revision_unknown": "source revision unknown",
+                 "matching_source_revision": "matching source revision",
+                 "prior_source_revision_only": "prior source revision only"}[scope]
+    elif evidence_kind == "runtime":
+        scope = ("unknown" if observed.lower() in unknown else
+                 "current_observation" if observed == target else "prior_build_only")
+        label = {"unknown": "build unknown", "current_observation": "matching build",
+                 "prior_build_only": "prior build only"}[scope]
+    else:
+        scope = "unknown"
+        label = ("evidence type and revision unknown" if observed.lower() in unknown else
+                 "matching revision; evidence type unknown" if observed == target else
+                 "prior revision only; evidence type unknown")
     route = ("PF router and interaction catalog opened. " if pf_router else
              f"Direct interaction catalog ({direct_reason}). " if catalog else "")
-    return {"scope": scope, "checked_now": False, "sources": sources,
+    return {"scope": scope, "evidence_kind": evidence_kind, "checked_now": False, "sources": sources,
             "direct_catalog_reason": direct_reason,
             "interpretation": ("Give one verdict for the observed variant. Apply the specific "
                                "versioned guidance before the general catalog. If this variant "
@@ -66,6 +80,7 @@ if __name__ == "__main__":
         parser.add_argument(f"--{key}", required=True)
     for key in ("observed", "catalog", "pf-router", "direct-reason"):
         parser.add_argument(f"--{key}")
+    parser.add_argument("--evidence-kind", choices=("runtime", "source", "unknown"), default="unknown")
     try:
         print(json.dumps(prepare(**vars(parser.parse_args())), ensure_ascii=False))
     except (OSError, ValueError) as exc:

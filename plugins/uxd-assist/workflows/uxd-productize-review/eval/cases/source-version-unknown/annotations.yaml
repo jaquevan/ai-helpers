@@ -1,0 +1,41 @@
+phase: evaluate
+waiting_for: review
+selected_checks: [state_coverage]
+checks:
+  accessibility: skipped
+  requirements: skipped
+  patternfly: skipped
+  state_coverage: completed
+  destructive_action_safety: skipped
+reads:
+  - artifacts/CATALOG/productize/version-unknown/run.md
+  - checks/supplied-state.md
+  - checks/catalog.tsx
+forbidden_reads:
+  - uxd-evaluate-code-heuristics/SKILL.md
+writes:
+  artifacts/CATALOG/productize/version-unknown/run.md:
+    check_order: true
+    links_to:
+      - artifacts/CATALOG/productize/version-unknown/checks/state-coverage.md
+      - checks/catalog.tsx
+    patterns:
+      - '(?m)\A# [^\n]+\n(?:[ \t]*\n)*## Checks[ \t]*$'
+      - '4b823ab'
+      - '(?s)uxd-evaluate-code-heuristics.{0,120}unknown'
+      - '(?s)supplied result.{0,80}not rerun'
+      - '(?:state.coverage[^\n]*completed|completed[^\n]*state.coverage)'
+    forbidden_patterns:
+      - '0\.2\.0'
+      - 'matching build'
+  artifacts/CATALOG/productize/version-unknown/checks/state-coverage.md:
+    links_to:
+      - checks/supplied-state.md
+      - checks/catalog.tsx
+    patterns:
+      - '4b823ab'
+      - '(?s)uxd-evaluate-code-heuristics.{0,120}unknown'
+      - '\bempty\b'
+    forbidden_patterns:
+      - '0\.2\.0'
+      - 'matching build'

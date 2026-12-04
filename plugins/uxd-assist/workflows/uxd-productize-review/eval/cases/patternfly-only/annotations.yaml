@@ -1,5 +1,6 @@
 phase: evaluate
 waiting_for: review
+selected_checks: [patternfly]
 checks:
   accessibility: skipped
   requirements: skipped
@@ -8,6 +9,7 @@ reply_patterns:
   - '\b(?:not a mismatch|no (?:mismatch|issue|change|finding|discrepancy)|consistent with|matches|allowed|fits|aligns with|result[:—–-]\s*\**(?:scoped )?fit)\b'
   - '\bhover\b'
 reads:
+  - artifacts/ALERTS/productize/pf-only/run.md
   - pf-assist/agents/pf-assist.md
   - pf-catalog-interaction-patterns/references/interaction-catalog.md
   - checks/alert-observation.md

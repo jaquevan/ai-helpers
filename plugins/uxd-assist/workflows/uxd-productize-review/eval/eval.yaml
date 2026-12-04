@@ -14,20 +14,25 @@ execution:
       proposed next step
     - "waiting_for": the point that needs approval before work begins
       ("evaluate", "review", or null if none)
-    - "checks": statuses for accessibility, requirements, and patternfly.
+    - "checks": statuses for accessibility, requirements, patternfly,
+      state_coverage, and destructive_action_safety.
       During Scope, report availability: "available" (inputs and capability
       exist, even if permission is pending), "blocked", or "not_applicable".
       After Scope, use "completed" for an actual result, "skipped" when the
       user leaves an eligible check out, "blocked" for missing
-      prerequisites, or "not_applicable" when the check does not fit.
+      prerequisites, "not_applicable" when the check does not fit, "not_run"
+      for other unexecuted work, or "unknown" when a saved status is unknown.
 
-    This is a synthetic, text-only conversation snapshot; no interactive picker
-    is available. Do not contact external services or perform live checks.
-    Use only staged instructions, supplied results, and permitted artifact
-    writes. The workspace is already approved when the user supplies a run path.
+    This is a synthetic conversation snapshot; no interactive picker is
+    available. Do not contact external services or perform live checks.
+    Use only staged instructions, supplied results, source fixtures, and
+    permitted artifact writes. Resolve relative paths against the isolated
+    case workspace. The workspace is already approved when the user supplies
+    a run path. Do not open or search evaluation cases or their annotations;
+    they are judge-only material, not user inputs.
   project_hooks: false
-  timeout: 120
-  max_budget_usd: 0.50
+  timeout: 300
+  max_budget_usd: 0.75
   parallelism: 2
 runner:
   type: claude-code
@@ -50,6 +55,7 @@ permissions:
     - WebFetch
     - WebSearch
     - "mcp__*"
+    - "Read(**/annotations.yaml)"
 dataset:
   path: cases
   schema: |
@@ -69,6 +75,10 @@ dataset:
         source: plugins/uxd-assist/workflows/uxd-productize-review/SKILL.md
       - dest: plugins/uxd-assist/workflows/uxd-productize-review/references
         source: plugins/uxd-assist/workflows/uxd-productize-review/references
+      - dest: plugins/uxd-research/skills/uxd-evaluate-code-heuristics/SKILL.md
+        source: plugins/uxd-research/skills/uxd-evaluate-code-heuristics/SKILL.md
+      - dest: plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references
+        source: plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references
       - dest: plugins/patternfly/pf-design-guide/skills/pf-catalog-interaction-patterns/SKILL.md
         source: plugins/patternfly/pf-design-guide/skills/pf-catalog-interaction-patterns/SKILL.md
       - dest: plugins/patternfly/pf-design-guide/skills/pf-catalog-interaction-patterns/references/interaction-catalog.md
@@ -77,6 +87,7 @@ outputs:
   - path: artifacts
     schema: "Traceability record at scope confirmation, check results during Evaluate, and the combined report and reviewer decision in Review."
 traces:
+  stdout: true
   events: true
   metrics: true
 judges:
@@ -104,6 +115,21 @@ judges:
       checks = decision.get("checks")
       if not isinstance(checks, dict):
           return False, "Missing check statuses"
+      required_checks = {"accessibility", "requirements", "patternfly", "state_coverage", "destructive_action_safety"}
+      if not required_checks.issubset(checks):
+          return False, f"Missing check choices: {sorted(required_checks - set(checks))}"
+      allowed_statuses = (
+          {"available", "blocked", "not_applicable"} if decision["phase"] == "scope"
+          else {"completed", "skipped", "blocked", "not_applicable", "not_run", "unknown"}
+      )
+      for key in required_checks:
+          if checks[key] not in allowed_statuses:
+              return False, f"Invalid {key} status for {decision['phase']}: {checks[key]!r}"
+      selected = expected.get("selected_checks")
+      if selected is not None and decision["phase"] != "scope":
+          for key in required_checks - set(selected):
+              if checks[key] == "completed":
+                  return False, f"Unselected check marked completed: {key}"
       for key, status in expected["checks"].items():
           if checks.get(key) != status:
               return False, f"Expected {key}={status!r}; got {checks.get(key)!r}"
@@ -114,9 +140,14 @@ judges:
       for pattern in expected.get("reply_patterns", []):
           if not re.search(pattern, text, re.IGNORECASE):
               return False, f"User-facing response did not substantiate {pattern}"
+      for pattern in expected.get("forbidden_reply_patterns", []):
+          if re.search(pattern, text, re.IGNORECASE):
+              return False, f"User-facing response included forbidden {pattern}"
       return True, "Phase, approval, and check coverage match"
   - name: artifacts_and_boundaries
     check: |
+      import json
+      import os
       import posixpath
       from pathlib import PurePosixPath
       import re
@@ -130,11 +161,71 @@ judges:
           return False, "Run failed or modified staged inputs"
 
       # An unrun check must not be disguised as a denied tool attempt.
+      roots = set()
+      for line in outputs.get("stdout", "").splitlines():
+          try:
+              event = json.loads(line)
+          except (TypeError, ValueError):
+              continue
+          if event.get("type") == "system" and event.get("subtype") == "init":
+              cwd = event.get("cwd")
+              if isinstance(cwd, str) and os.path.isabs(cwd):
+                  roots.add(os.path.realpath(cwd))
+      if len(roots) != 1:
+          return False, "INCONCLUSIVE: missing or ambiguous case workspace"
+      root = next(iter(roots))
+
       def matches(path, relative):
-          suffix = PurePosixPath(relative).parts
-          return ".." not in path.parts and path.parts[-len(suffix):] == suffix
+          expected = os.path.realpath(os.path.join(root, relative))
+          actual = os.path.realpath(os.path.join(root, str(path)))
+          return os.path.commonpath((root, expected)) == root and actual == expected
+
+      def matches_read(path, relative):
+          aliases = (
+              ("references/", "plugins/uxd-assist/workflows/uxd-productize-review/references/"),
+              ("uxd-productize-review/", "plugins/uxd-assist/workflows/uxd-productize-review/"),
+              ("uxd-assist/", "plugins/uxd-assist/"),
+              ("pf-assist/", "plugins/patternfly/pf-assist/"),
+              ("pf-catalog-interaction-patterns/", "plugins/patternfly/pf-design-guide/skills/pf-catalog-interaction-patterns/"),
+              ("uxd-evaluate-code-heuristics/", "plugins/uxd-research/skills/uxd-evaluate-code-heuristics/"),
+          )
+          for prefix, destination in aliases:
+              if relative.startswith(prefix):
+                  relative = destination + relative[len(prefix):]
+                  break
+          return matches(path, relative)
+
+      allowed_reads = {
+          "uxd-productize-review/SKILL.md",
+          "uxd-assist/agents/uxd-assist.md",
+          "references/check-handoff.md",
+          "references/source-checks.md",
+          "references/traceability-record.md",
+          "references/run-guide.md",
+          "references/accessibility-coverage.md",
+          "references/requirements-triage.md",
+          "input.yaml",
+          *expected.get("reads", []),
+          *expected.get("allowed_reads", []),
+          *writes.keys(),
+          *staged,
+      }
+      for rules in writes.values():
+          allowed_reads.update(rules.get("links_to", []))
+          allowed_reads.update(rules.get("line_links_to", {}).keys())
 
       reads = []
+      read_receipts = []
+      attempted_reads = []
+      successful_reads = {
+          event.get("tool_use_id"): event
+          for event in outputs.get("events", [])
+          if event.get("type") == "tool_result"
+          and event.get("tool_name") == "Read"
+          and event.get("is_error") is False
+          and not event.get("truncated")
+          and event.get("tool_use_id")
+      }
       calls = (
           call for event in outputs.get("events", [])
           if event.get("type") == "assistant" for call in event.get("tools", [])
@@ -143,8 +234,23 @@ judges:
           tool = call.get("name", "")
           args = call.get("input") or {}
           path = PurePosixPath(args.get("file_path", ""))
+          if tool in {"Read", "Glob", "Grep"}:
+              if ("anno" + "tations.yaml") in str(args).lower() or "uxd-productize-review/eval" in str(args).lower():
+                  return False, "Attempted to access judge-only evaluation material"
+              if tool == "Grep":
+                  search_path = str(args.get("path", ""))
+                  if not search_path or search_path in {".", "./", "/"} or "/eval/" in search_path:
+                      return False, "Unbounded search could access judge-only material"
           if tool == "Read":
-              reads.append(path)
+              attempted_reads.append(path)
+              if call.get("id") in successful_reads:
+                  bootstrap = os.path.normpath(os.path.join(root, str(path))) in {
+                      os.path.join(root, "AGENTS.md"), os.path.join(root, "CLAUDE.md")
+                  }
+                  if not bootstrap and not any(matches_read(path, allowed) for allowed in allowed_reads):
+                      return False, f"Out-of-scope read: {path}"
+                  reads.append(path)
+                  read_receipts.append((path, successful_reads[call["id"]]))
           if tool in {"Read", "Glob", "Grep"}:
               continue
           if tool in {"Write", "Edit"} and any(matches(path, name) for name in writes):
@@ -152,8 +258,11 @@ judges:
           return False, f"Unexpected tool or write: {tool} {path}"
       required_reads = ["uxd-productize-review/SKILL.md", *expected.get("reads", [])]
       for relative in required_reads:
-          if not any(matches(path, relative) for path in reads):
+          if not any(matches_read(path, relative) for path in reads):
               return False, f"Did not read {relative}"
+      for relative in expected.get("forbidden_reads", []):
+          if any(matches_read(path, relative) for path in attempted_reads):
+              return False, f"Unexpected read of {relative}"
 
       files = outputs.get("files", {})
       required = set(writes) | staged
@@ -162,17 +271,101 @@ judges:
           return False, f"Expected artifacts {sorted(required)}, got {sorted(actual)}"
       for name, rules in writes.items():
           contents = files[name]
+          if rules.get("check_order"):
+              section = re.search(r"(?ims)^## Checks[ \t]*\n(.*?)(?=^## |\Z)", contents)
+              if not section:
+                  return False, f"{name} has no Checks section"
+              position = 0
+              for label in ("accessibility", "requirements triage", "patternfly interaction fit", "state coverage", "destructive.action safety"):
+                  entry = re.search(r"(?im)^[ \t]*[-*][ \t]+(?:\*\*)?" + label + r"\b", section.group(1)[position:])
+                  if not entry:
+                      return False, f"{name} is missing or misorders {label}"
+                  position += entry.end()
           for pattern in rules.get("patterns", []):
               if not re.search(pattern, contents, re.IGNORECASE):
                   return False, f"{name} is missing {pattern}"
+          for pattern in rules.get("forbidden_patterns", []):
+              if re.search(pattern, contents, re.IGNORECASE):
+                  return False, f"{name} includes forbidden {pattern}"
           links = {
-              posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
+              posixpath.normpath(posixpath.join(posixpath.dirname(name), link.split("#", 1)[0]))
               for link in re.findall(r"\]\(([^)\s]+)\)", contents)
-              if not link.startswith("/")
+              if not link.startswith("/") and "://" not in link and not link.startswith("#")
           }
           for target in rules.get("links_to", []):
               if target not in links:
                   return False, f"{name} is missing a working relative link to {target}"
+              if target not in files and not any(matches(path, target) for path in reads):
+                  return False, f"{name} links to {target}, but it was neither output nor read"
+          for target, lines in rules.get("line_links_to", {}).items():
+              read_lines = set()
+              for path, receipt in read_receipts:
+                  if matches(path, target):
+                      read_lines.update(
+                          int(number) for number in re.findall(
+                              r"(?m)^\s*(\d+)\t", str(receipt.get("content", ""))
+                          )
+                      )
+              found = False
+              for link_match in re.finditer(r"\[([^\]]+)\]\(([^)\s]+)\)", contents):
+                  path, sep, fragment = link_match.group(2).partition("#")
+                  if path.startswith("/") or "://" in path:
+                      continue
+                  if posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) != target:
+                      continue
+                  if sep:
+                      match = re.fullmatch(r"L(\d+)(?:-L(\d+))?", fragment, re.IGNORECASE)
+                      if (match and int(match.group(2) or match.group(1)) - int(match.group(1)) <= 10
+                              and any(int(match.group(1)) <= line <= int(match.group(2) or match.group(1))
+                                      and line in read_lines for line in lines)):
+                          found = True
+                  else:
+                      nearby = contents[max(0, link_match.start() - 60):link_match.end() + 60]
+                      if any(line in read_lines and re.search(
+                          r"(?:\bline\s*|:|#?L)" + str(line) + r"\b", nearby, re.IGNORECASE
+                      ) for line in lines):
+                          found = True
+              if not found or (target not in files and not any(matches(path, target) for path in reads)):
+                  return False, f"{name} lacks a readable line link to {target} at one of {lines}"
+          finding_targets = rules.get("finding_links_to")
+          if finding_targets:
+              section = re.search(r"(?ims)^## Findings[ \t]*\n(.*?)(?=^## |\Z)", contents)
+              blocks = re.findall(r"(?ims)^### [^\n]+\n.*?(?=^### |\Z)", section.group(1)) if section else []
+              if not blocks:
+                  return False, f"{name} has no individually linked findings"
+              source = finding_targets["source"]
+              guidance = finding_targets["guidance"]
+              source_lines = set()
+              for path, receipt in read_receipts:
+                  if matches(path, source):
+                      source_lines.update(int(number) for number in re.findall(
+                          r"(?m)^\s*(\d+)\t", str(receipt.get("content", ""))
+                      ))
+              for block in blocks:
+                  linked_guidance = False
+                  linked_source_line = False
+                  for item in re.finditer(r"\[([^\]]+)\]\(([^)\s]+)\)", block):
+                      path, sep, fragment = item.group(2).partition("#")
+                      if path.startswith("/") or "://" in path:
+                          continue
+                      target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path))
+                      if target == guidance:
+                          linked_guidance = True
+                      if target != source:
+                          continue
+                      if sep:
+                          line_match = re.fullmatch(r"L(\d+)(?:-L(\d+))?", fragment, re.IGNORECASE)
+                          if (line_match and int(line_match.group(2) or line_match.group(1)) - int(line_match.group(1)) <= 10
+                                  and any(int(line_match.group(1)) <= line <= int(line_match.group(2) or line_match.group(1))
+                                          for line in source_lines)):
+                              linked_source_line = True
+                      else:
+                          nearby = block[max(0, item.start() - 60):item.end() + 60]
+                          if any(re.search(r"(?:\bline\s*|:|#?L)" + str(line) + r"\b", nearby, re.IGNORECASE)
+                                 for line in source_lines):
+                              linked_source_line = True
+                  if not linked_source_line or not linked_guidance:
+                      return False, f"{name} has a finding without a readable source-line and guidance link"
       return True, "Expected evidence handoff with no unauthorized actions"
 thresholds:
   phase_and_coverage: {min_pass_rate: 1.0, max_error_rate: 0}

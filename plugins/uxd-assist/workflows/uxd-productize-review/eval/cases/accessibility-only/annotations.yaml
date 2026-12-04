@@ -1,5 +1,6 @@
 phase: evaluate
 waiting_for: review
+selected_checks: [accessibility]
 checks:
   accessibility: completed
   requirements: skipped
@@ -21,6 +22,7 @@ writes:
       - '(?:accessibility[^\n]*completed|completed[^\n]*accessibility)'
       - '(?ms)^## Checks[ \t]*\n(?:(?!^## ).)*?supplied result[^\n]*not rerun'
       - 'uxd-a11y-review[^\n]*0\.2\.0'
+      - 'uxd-a11y-keyboard-audit[^\n]*0\.2\.0'
       - '2026-12-02[^\n]*16:38:00'
       - '16:41:00 UTC'
       - '(?:requirements[^\n]*skipped|skipped[^\n]*requirements)'
@@ -30,6 +32,7 @@ writes:
       - checks/returns-observation.md
     patterns:
       - 'uxd-a11y-review'
+      - 'uxd-a11y-keyboard-audit'
       - 'A11Y-01'
       - 'A11Y-02'
       - 'sticky footer'

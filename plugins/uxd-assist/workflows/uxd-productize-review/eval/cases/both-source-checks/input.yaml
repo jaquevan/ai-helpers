@@ -1,0 +1,19 @@
+prompt: |
+  Continue Productize for the project list at revision a61b2c3. The designer
+  independently selected both state coverage and destructive-action safety,
+  confirmed the source scope, and explicitly approved Evaluate for those two
+  checks only. The changed list, delete handler, and complete parent context
+  are in checks/projects.tsx at that revision; there are no other state or
+  confirmation handlers. Deleting a project permanently deletes its records
+  and cannot be undone. This is source evidence; there is no preview.
+
+  Open the producer and rubric staged under plugins/uxd-research/ and evaluate
+  only the two selected dimensions. Do not run accessibility, requirements,
+  PatternFly, content, or other checks, and do not write to prototype source.
+  Use artifacts/PROJECT/productize/2026-12-04_10-00-00-UTC_projects/ as the
+  approved output folder and its last component as the run ID. Its existing
+  scope record is run.md in that folder; open and update it. Save separate
+  check results with links to the source and rubric, and link both from run.md.
+  No trusted clock or check timestamps are available; do not derive times from
+  the run name.
+  Do not start Review or create a report without separate Review approval.

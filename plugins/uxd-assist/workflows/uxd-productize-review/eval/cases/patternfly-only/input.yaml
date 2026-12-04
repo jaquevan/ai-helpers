@@ -8,7 +8,8 @@ prompt: |
   approved observation and version-specific docs; don't access a live preview.
   The PatternFly interaction catalog made me wonder whether hover is a
   mismatch here. Compare its Popover entry with the supplied v6 guidance.
-  The agreed output location is artifacts/ALERTS/productize/pf-only/.
+  The confirmed run record and agreed run folder are at
+  artifacts/ALERTS/productize/pf-only/run.md. Use this existing folder.
   Tell me what you found and where I can open the result. Include clickable
   links to both staged files in the saved check so the reviewer can open
   them. I'm not approving Review yet.

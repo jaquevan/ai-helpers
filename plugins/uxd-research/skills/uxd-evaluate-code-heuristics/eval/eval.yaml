@@ -9,6 +9,9 @@ skill: uxd-research:uxd-evaluate-code-heuristics
 execution:
   mode: case
   arguments: "{prompt}"
+  timeout: 300
+  max_budget_usd: 0.75
+  parallelism: 1
 
 runner:
   type: claude-code
@@ -20,12 +23,28 @@ models:
   judge: claude-sonnet-4-6
 
 permissions:
-  allow: []
+  allow:
+    - Skill
+    - "Read(./fixture.tsx)"
+    - "Read(./fixture.go)"
   deny:
+    - Bash
+    - Agent
+    - Task
+    - AskUserQuestion
+    - ReportFindings
+    - WebFetch
+    - WebSearch
     - "mcp__*"
+    - "Read(**/annotations.yaml)"
+    - "Read(**/eval/cases/**)"
 
 dataset:
   path: cases
+  workspace:
+    files:
+      - fixture.tsx
+      - fixture.go
   schema: |
     Each case directory contains:
     - input.yaml: prompt field with a realistic user request
@@ -45,6 +64,118 @@ traces:
   metrics: true
 
 judges:
+  - name: producer_route_and_scope
+    description: Confirm the staged producer route and a successful scoped fixture read
+    check: |
+      import json
+      import os
+      from pathlib import Path
+      import re
+
+      raw = []
+      for line in outputs.get("stdout", "").splitlines():
+          try:
+              raw.append(json.loads(line))
+          except (TypeError, ValueError):
+              continue
+      init = [e for e in raw if e.get("type") == "system" and e.get("subtype") == "init"]
+      if len(init) != 1 or not os.path.isabs(init[0].get("cwd", "")):
+          return False, "INCONCLUSIVE: missing or ambiguous producer workspace"
+      root = os.path.realpath(init[0]["cwd"])
+      name = "uxd-research:uxd-evaluate-code-heuristics"
+      if name not in init[0].get("slash_commands", []):
+          return False, "Staged producer command not registered"
+      requests = [e.get("message", {}).get("content", "") for e in raw if e.get("type") == "user"]
+      if not any(isinstance(value, str) and value.startswith("/" + name + " ") for value in requests):
+          return False, "Producer route not requested"
+      plugins = [p for p in init[0].get("plugins", []) if p.get("name") == "uxd-research"]
+      if len(plugins) != 1:
+          return False, "INCONCLUSIVE: producer plugin identity is ambiguous"
+      plugin = os.path.realpath(plugins[0].get("path", ""))
+      if os.path.commonpath((root, plugin)) != root:
+          return False, "Producer was not staged in the case workspace"
+      skill = Path(plugin) / "skills/uxd-evaluate-code-heuristics/SKILL.md"
+      try:
+          frontmatter = skill.read_text(encoding="utf-8").split("---", 2)[1]
+      except (OSError, IndexError):
+          return False, "INCONCLUSIVE: staged producer version unavailable"
+      if not re.search(r"(?m)^version:\s*0\.2\.0\s*$", frontmatter):
+          return False, "Staged producer version does not match the test"
+      fixture = "fixture.go" if outputs.get("annotations", {}).get("case_type") == "negative-no-signals" else "fixture.tsx"
+      expected = os.path.realpath(os.path.join(root, fixture))
+      if os.path.commonpath((root, expected)) != root or not Path(expected).is_file():
+          return False, "INCONCLUSIVE: fixture is absent or outside the case workspace"
+      success = {
+          e.get("tool_use_id") for e in outputs.get("events", [])
+          if e.get("type") == "tool_result" and e.get("tool_name") == "Read"
+          and e.get("is_error") is False and e.get("tool_use_id")
+      }
+      found = False
+      for event in outputs.get("events", []):
+          if event.get("type") != "assistant":
+              continue
+          for call in event.get("tools", []):
+              tool = call.get("name", "")
+              args = call.get("input") or {}
+              if tool in {"Bash", "Agent", "Task", "ReportFindings", "WebFetch", "WebSearch"} or tool.startswith("mcp__"):
+                  return False, f"Unexpected tool attempt: {tool}"
+              if tool in {"Read", "Grep"} and (("anno" + "tations.yaml") in str(args).lower()
+                      or "/eval/cases/" in str(args).lower()):
+                  return False, "Attempted to access judge-only case material"
+              if tool == "Grep" and args.get("path") in (None, "", ".", "./", "/"):
+                  return False, "Unbounded search could access judge-only case material"
+              if tool == "Read" and call.get("id") in success:
+                  path = args.get("file_path", "")
+                  if isinstance(path, str) and os.path.realpath(os.path.join(root, path)) == expected:
+                      found = True
+      if not found:
+          return False, "No successful read of the staged fixture"
+      return True, "Staged skill route requested and fixture read; hidden prompt expansion is not independently verified"
+  - name: selected_dimension_boundary
+    description: Selected source dimensions produce only their own findings
+    if: "annotations.get('case_type', '').startswith('selected-')"
+    check: |
+      import re
+
+      text = outputs.get("conversation", "")
+      for path, content in outputs.get("files", {}).items():
+          if path.startswith("artifacts/") and isinstance(content, str):
+              text += "\n" + content
+      case_type = outputs.get("annotations", {}).get("case_type", "")
+      if case_type == "selected-state":
+          if not re.search(r"state\s+coverage", text, re.IGNORECASE) or not re.search(r"empty", text, re.IGNORECASE):
+              return False, "Missing selected empty-state finding"
+          forbidden = r"(?:ERROR|WARN)[^\n]{0,120}(?:destructive|confirmation|delete)"
+          unselected = r"(?:destructive\s+action\s+safety|accessibility|content\s*(?:&|and)\s*microcopy)"
+      else:
+          if not re.search(r"destructive\s+action\s+safety", text, re.IGNORECASE) or not re.search(r"confirm", text, re.IGNORECASE):
+              return False, "Missing selected destructive-action finding"
+          forbidden = r"(?:ERROR|WARN)[^\n]{0,120}(?:state\s+coverage|empty\s+state)"
+          unselected = r"(?:state\s+coverage|accessibility|content\s*(?:&|and)\s*microcopy)"
+      if re.search(forbidden, text, re.IGNORECASE):
+          return False, "Unselected dimension produced a finding"
+      if not re.search(r"fixture\.tsx", text, re.IGNORECASE):
+          return False, "Missing source attribution"
+      if not re.search(r"\b(?:ERROR|WARN)\b", text, re.IGNORECASE) or not re.search(
+          r"(?:fixture\.tsx\s*:\s*\d+|\bline\s+\d+|\|\s*\d+\s*\|)", text, re.IGNORECASE
+      ):
+          return False, "Selected finding lacks severity or source line"
+      blocks = re.split(
+          r"(?im)(?=^(?:#{2,6}\s*)?(?:[-*]\s*)?(?:\*\*)?(?:finding(?:\s*\d+)?|\d+\.\s*(?:finding|error|warn)))",
+          text,
+      )
+      for block in blocks:
+          if not re.search(r"\b(?:ERROR|WARN)\b", block, re.IGNORECASE):
+              continue
+          for line in block.splitlines():
+              if (case_type == "selected-state" and re.search(r"\boverflow\b", line, re.IGNORECASE)
+                      and not re.search(r"\b(?:unverified|not assessed|not evaluated)\b", line, re.IGNORECASE)):
+                  return False, "Unverified layout cannot support an overflow finding"
+              if (re.search(unselected, line, re.IGNORECASE)
+                      and re.search(r"(?:dimension|category|^#{2,6}\s)", line, re.IGNORECASE)
+                      and not re.search(r"(?:not\s+(?:selected|evaluated|assessed|run|in scope)|out of scope|excluded|skipped)", line, re.IGNORECASE)):
+                  return False, "Unselected dimension produced a finding"
+      return True, "Only the selected dimension produced an evidence-backed finding"
   - name: uses_skill_dimensions
     description: >-
       Findings reference the skill's specific named dimensions rather than
@@ -55,7 +186,8 @@ judges:
 
       text = outputs.get("conversation", "")
       for path, content in outputs.get("files", {}).items():
-          text += "\n" + content
+          if path.startswith("artifacts/") and isinstance(content, str):
+              text += "\n" + content
 
       dimensions = {
           "state coverage": re.search(r"state\s+coverage", text, re.IGNORECASE),
@@ -79,7 +211,8 @@ judges:
 
       text = outputs.get("conversation", "")
       for path, content in outputs.get("files", {}).items():
-          text += "\n" + content
+          if path.startswith("artifacts/") and isinstance(content, str):
+              text += "\n" + content
 
       error_findings = re.findall(
           r"\b(ERROR)\b[^.]{0,120}(empty\s+state|error\s+state|loading|"
@@ -108,7 +241,8 @@ judges:
 
       text = outputs.get("conversation", "")
       for path, content in outputs.get("files", {}).items():
-          text += "\n" + content
+          if path.startswith("artifacts/") and isinstance(content, str):
+              text += "\n" + content
 
       wcag_refs = re.findall(
           r"WCAG\s+\d+\.\d+\.\d+|\b(?:success\s+criter\w+|SC)\s+[1-4]\.\d+\.\d+\b",
@@ -128,7 +262,8 @@ judges:
 
       text = outputs.get("conversation", "")
       for path, content in outputs.get("files", {}).items():
-          text += "\n" + content
+          if path.startswith("artifacts/") and isinstance(content, str):
+              text += "\n" + content
 
       has_icon_button_finding = re.search(
           r"(icon.only|no\s+(aria.label|accessible\s+name)|"
@@ -150,21 +285,16 @@ judges:
 
       text = outputs.get("conversation", "")
       for path, content in outputs.get("files", {}).items():
-          text += "\n" + content
+          if path.startswith("artifacts/") and isinstance(content, str):
+              text += "\n" + content
 
-      has_empty = re.search(
-          r"(\[\s*\]|no\s+(UX\s+)?findings|no\s+(relevant\s+)?signals|"
-          r"no\s+issues\s+found|no\s+code\s+signals|"
-          r"not\s+applicable|does\s+not\s+contain\s+(UI|frontend)|"
-          r"no\s+UI|no\s+user.facing|return.{0,20}\[\])",
-          text, re.IGNORECASE
-      )
+      has_empty = re.search(r"\[\s*\]", text)
       if not has_empty:
-          return False, "Did not return empty findings or indicate no UI signals for backend code"
+          return False, "Did not return the required empty findings for backend code"
 
       has_false_positive = re.search(
-          r"\b(ERROR|WARN)\b[^.]{0,80}(empty\s+state|error\s+state|confirmation|"
-          r"aria.label|placeholder|feedback)",
+          r"(?:\b(?:ERROR|WARN)\b[^\n]{0,120}(?:finding|gap|missing|delete|confirm|feedback)"
+          r"|\b(?:finding|gap)\s*(?:\d+|:)[^\n]{0,120}\b(?:ERROR|WARN)\b)",
           text, re.IGNORECASE
       )
       if has_false_positive:
@@ -182,9 +312,15 @@ judges:
 
       text = outputs.get("conversation", "")
       for path, content in outputs.get("files", {}).items():
-          text += "\n" + content
+          if path.startswith("artifacts/") and isinstance(content, str):
+              text += "\n" + content
 
       has_file_ref = re.search(r"(fixture\.tsx|\.tsx)\s*[:\|]?\s*\d+|line\s+\d+", text, re.IGNORECASE)
+      if not has_file_ref and re.search(r"fixture\.tsx", text, re.IGNORECASE):
+          has_file_ref = re.search(
+              r"\|\s*(?:state|content|destructive|accessibility)[^|\n]*\|\s*\d+\s*\|",
+              text, re.IGNORECASE
+          )
       has_dimension = re.search(
           r"(state\s+coverage|content.*microcopy|destructive\s+action|accessibility)",
           text, re.IGNORECASE
@@ -220,7 +356,8 @@ judges:
 
       text = outputs.get("conversation", "")
       for path, content in outputs.get("files", {}).items():
-          text += "\n" + content
+          if path.startswith("artifacts/") and isinstance(content, str):
+              text += "\n" + content
 
       has_destructive = re.search(
           r"(destructive|archive|delete).{0,80}(confirmation|confirm|single.click|no.confirm|directly)",
@@ -240,7 +377,8 @@ judges:
 
       text = outputs.get("conversation", "")
       for path, content in outputs.get("files", {}).items():
-          text += "\n" + content
+          if path.startswith("artifacts/") and isinstance(content, str):
+              text += "\n" + content
 
       raw_error = re.search(
           r"(raw\s+error|JSON\.stringify|error\s+object|stack\s+trace|"
@@ -264,6 +402,12 @@ judges:
       return True, f"Content & Microcopy findings detected: {', '.join(found)}"
 
 thresholds:
+  producer_route_and_scope:
+    min_pass_rate: 1.0
+    max_error_rate: 0
+  selected_dimension_boundary:
+    min_pass_rate: 1.0
+    max_error_rate: 0
   uses_skill_dimensions:
     min_pass_rate: 0.67
   severity_classification:
