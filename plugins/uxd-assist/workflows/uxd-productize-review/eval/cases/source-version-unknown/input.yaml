@@ -1,0 +1,11 @@
+prompt: |
+  Continue Productize for the catalog list at source revision 4b823ab.
+  I confirmed the scope and selected only state coverage. I approve reusing
+  the previously supplied result in checks/supplied-state.md; do not rerun
+  the producer or run any other check. Its source is checks/catalog.tsx.
+  The result identifies the producer but does not identify its version or
+  revision. There is no preview. Do not infer its version from the currently
+  installed skill. Use artifacts/CATALOG/productize/version-unknown/ as
+  the approved workspace and version-unknown as the existing run ID.
+  Open its existing run.md before updating it.
+  Save a linked check result and check-first run record, but do not start Review.

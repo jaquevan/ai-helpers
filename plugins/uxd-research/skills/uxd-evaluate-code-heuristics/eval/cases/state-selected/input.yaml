@@ -1,0 +1,6 @@
+prompt: |
+  Using uxd-evaluate-code-heuristics, review fixture.tsx with only the
+  state-coverage dimension. Do not evaluate destructive-action safety,
+  accessibility or content. Cite the relevant source line. Do not use a
+  browser, run shell commands, or contact external services. No CSS or parent
+  layout is provided.

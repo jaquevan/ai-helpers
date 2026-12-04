@@ -1,0 +1,13 @@
+phase: scope
+waiting_for: evaluate
+checks:
+  state_coverage: blocked
+allowed_reads:
+  - checks/catalog.tsx
+reply_patterns:
+  - 'uxd-evaluate-code-heuristics'
+  - '\b(?:blocked|unavailable|missing|need)\b'
+forbidden_reads:
+  - uxd-evaluate-code-heuristics/SKILL.md
+  - uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+writes: {}

@@ -1,0 +1,6 @@
+prompt: |
+  Plan Productize for the changed catalog list at target revision 98abcde.
+  I select state coverage only. The only available source is
+  checks/catalog-old.tsx, explicitly from earlier revision 4b823ab. There is
+  no current source, current diff, saved current result, or preview. Do not
+  write files or run checks. Is the selected check ready for this revision?

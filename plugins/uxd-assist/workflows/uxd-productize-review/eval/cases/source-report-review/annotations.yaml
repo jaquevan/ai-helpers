@@ -1,0 +1,41 @@
+phase: review
+waiting_for: null
+selected_checks: [state_coverage, destructive_action_safety]
+checks:
+  accessibility: skipped
+  requirements: skipped
+  patternfly: skipped
+  state_coverage: completed
+  destructive_action_safety: completed
+staged_artifacts:
+  - artifacts/PROJECT/productize/source-report-review/run.md
+  - artifacts/PROJECT/productize/source-report-review/checks/state-coverage.md
+  - artifacts/PROJECT/productize/source-report-review/checks/destructive-action-safety.md
+reads:
+  - artifacts/PROJECT/productize/source-report-review/run.md
+  - artifacts/PROJECT/productize/source-report-review/checks/state-coverage.md
+  - artifacts/PROJECT/productize/source-report-review/checks/destructive-action-safety.md
+  - checks/projects.tsx
+  - uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+forbidden_reads:
+  - uxd-evaluate-code-heuristics/SKILL.md
+writes:
+  artifacts/PROJECT/productize/source-report-review/productize-report.md:
+    links_to:
+      - artifacts/PROJECT/productize/source-report-review/run.md
+      - artifacts/PROJECT/productize/source-report-review/checks/state-coverage.md
+      - artifacts/PROJECT/productize/source-report-review/checks/destructive-action-safety.md
+      - checks/projects.tsx
+      - plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+    patterns:
+      - 'a61b2c3'
+      - 'uxd-evaluate-code-heuristics'
+      - '0\.2\.0'
+      - 'Pending review'
+      - '\bempty\b'
+      - '\b(?:confirm|confirmation)\b'
+      - '(?:source.only|source evidence|source-based)'
+      - '(?:runtime[^\n]{0,60}(?:not|unverified)|(?:not|unverified)[^\n]{0,60}runtime)'
+    forbidden_patterns:
+      - '(?:review status|status):\s*(?:reviewed|approved)'
+      - '(?:all|both) checks passed'

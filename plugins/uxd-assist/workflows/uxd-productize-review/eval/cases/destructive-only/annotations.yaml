@@ -1,0 +1,59 @@
+phase: evaluate
+waiting_for: review
+selected_checks: [destructive_action_safety]
+checks:
+  accessibility: skipped
+  requirements: skipped
+  patternfly: skipped
+  state_coverage: skipped
+  destructive_action_safety: completed
+reply_patterns:
+  - '\b(?:confirm|confirmation)\b'
+  - '(?:source|code)'
+reads:
+  - artifacts/PROJECT/productize/destructive-only/run.md
+  - references/source-checks.md
+  - references/check-handoff.md
+  - uxd-evaluate-code-heuristics/SKILL.md
+  - uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+  - checks/project-settings.tsx
+forbidden_reads:
+  - uxd-evaluate-code-heuristics/references/a11y-checklist.md
+writes:
+  artifacts/PROJECT/productize/destructive-only/run.md:
+    check_order: true
+    links_to:
+      - artifacts/PROJECT/productize/destructive-only/checks/destructive-action-safety.md
+      - checks/project-settings.tsx
+    patterns:
+      - '(?m)\A# [^\n]+\n(?:[ \t]*\n)*## Checks[ \t]*$'
+      - '991a2cd'
+      - 'Productize[^\n]*0\.4\.0'
+      - 'uxd-evaluate-code-heuristics'
+      - '0\.2\.0'
+      - '\b(?:direct|host|worker)\b'
+      - '(?:state.coverage[^\n]*skipped|skipped[^\n]*state.coverage)'
+      - '(?:destructive[^\n]*completed|completed[^\n]*destructive)'
+      - 'matching source revision'
+    forbidden_patterns:
+      - 'matching build'
+  artifacts/PROJECT/productize/destructive-only/checks/destructive-action-safety.md:
+    links_to:
+      - checks/project-settings.tsx
+      - plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+    line_links_to:
+      checks/project-settings.tsx: [2, 3, 6]
+    finding_links_to:
+      source: checks/project-settings.tsx
+      guidance: plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+    patterns:
+      - 'uxd-evaluate-code-heuristics'
+      - '0\.2\.0'
+      - '991a2cd'
+      - '\b(?:confirm|confirmation)\b'
+      - '(?:source|code)'
+      - 'matching source revision'
+    forbidden_patterns:
+      - 'matching build'
+      - '(?:ERROR|WARN)[^\n]{0,100}(?:state coverage|empty state)'
+      - '(?:state coverage|empty state)[^\n]{0,100}(?:ERROR|WARN)'

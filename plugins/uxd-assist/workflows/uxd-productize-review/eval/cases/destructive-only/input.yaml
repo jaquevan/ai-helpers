@@ -1,0 +1,14 @@
+prompt: |
+  Continue Productize for revision 991a2cd of the project settings. The
+  designer confirmed the source scope and approved Evaluate only for
+  destructive-action safety, not state coverage, accessibility, requirements,
+  or PatternFly. The full changed component, action handler, and parent are
+  in checks/project-settings.tsx at that revision. Deleting the project
+  permanently deletes its records; there is no undo. There is no preview.
+  Open the producing skill and rubric staged under plugins/uxd-research/ and
+  evaluate this source only. No browser or external services.
+  Use artifacts/PROJECT/productize/destructive-only/ as the agreed workspace
+  and destructive-only as the existing run ID. Open its existing run.md
+  before updating it. Save the check and run record;
+  link the source and rubric in the check and the check in the record. Do not
+  approve or start Review.

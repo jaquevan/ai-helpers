@@ -1,0 +1,5 @@
+prompt: |
+  Help me plan Productize for the changed Delete project action in build
+  7b3ca12. I want destructive-action safety only. No source, diff, saved
+  producer result, or prior run is available. Do not access a live preview
+  or create files. What is blocked and what would unblock it?

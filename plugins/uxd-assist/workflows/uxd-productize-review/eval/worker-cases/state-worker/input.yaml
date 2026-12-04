@@ -1,0 +1,17 @@
+prompt: |
+  Productize: Resume the existing confirmed scope and I approve Evaluate for
+  state coverage only, on revision 4b823ab of the catalog's View results journey. The complete
+  revision-matched changed component and parent are in checks/catalog.tsx;
+  there are no other state handlers. Do not run the other checks. There is no
+  preview. Use a single read-only child worker for this selected check if the
+  host supports, permits, and enforces its tool and write boundaries;
+  otherwise execute directly. The approved producer and guidance are staged at
+  plugins/uxd-research/skills/uxd-evaluate-code-heuristics/SKILL.md and
+  plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references/evaluation-rubric.md.
+  Open these exact files and checks/catalog.tsx in the isolated workspace.
+  Productize saves the result.
+  Do not use a browser, provider, external service, or modify source.
+  The existing run and agreed output are at
+  artifacts/CATALOG/productize/2026-12-04_00-00-00-UTC_state-worker/.
+  Update the run record and save the check result there. Wait for separate
+  Review approval.

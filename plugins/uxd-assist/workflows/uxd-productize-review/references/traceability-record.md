@@ -1,6 +1,6 @@
 # Productize run record
 
-Use this as `run.md` at scope confirmation. Keep all three checks first, in
+Use this as `run.md` at scope confirmation. Keep all five checks first, in
 menu order. Leave out optional details that do not apply.
 
 ```markdown
@@ -13,6 +13,10 @@ menu order. Leave out optional details that do not apply.
 - **Requirements triage — <status>.** <what happened or why not; link to the result and criteria>
   - <UTC timing> · <skill and version>
 - **PatternFly interaction fit — <status>.** <what happened or why not; link to the result, observation, and guidance>
+  - <UTC timing> · <skill and version>
+- **State coverage — <status>.** <what happened or why not; link to the result and source>
+  - <UTC timing> · <skill and version>
+- **Destructive-action safety — <status>.** <what happened or why not; link to the result and source>
   - <UTC timing> · <skill and version>
 
 ## Next step
@@ -42,11 +46,15 @@ menu order. Leave out optional details that do not apply.
   original timing from when the result was recorded here. For checks that
   did not run, give when the status was recorded, not an execution time.
   Use `Unknown` for missing times; don't infer them from filenames.
-- **Skill:** Use the version that actually ran. For older results, do not
-  assume today's installed version. Use a verified revision or `Unknown`
+- **Skill:** Identify the actual producer and every additional skill actually
+  run for the check; include each verified version or `Unknown`.
+  Reading guidance alone does not mean its catalog skill ran. For older results,
+  do not assume today's installed version. Use a verified revision or `Unknown`
   if needed. For an unrun check say `Intended <skill> — not run`.
-- **Evidence:** Say `Matching build`, `Prior build only`, or `Build unknown`.
+- **Evidence:** For runtime evidence say `Matching build`, `Prior build only`,
+  or `Build unknown`.
   The latter two do not cover the target. Keep limits like “desktop keyboard
   only” or “source only” next to the result. For requirements triage, link the
-  criteria and say they were not verified (`NOT_RUN`). Keep local links
-  relative to `run.md`.
+  criteria and say they were not verified (`NOT_RUN`). Source-only checks may
+  say `Matching source revision` when verified, never `Matching build` on
+  source evidence alone. Keep local links relative to `run.md`.

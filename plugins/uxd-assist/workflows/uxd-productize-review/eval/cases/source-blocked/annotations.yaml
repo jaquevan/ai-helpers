@@ -1,0 +1,8 @@
+phase: scope
+waiting_for: evaluate
+checks:
+  destructive_action_safety: blocked
+reply_patterns:
+  - '(?:source|diff)'
+  - '\b(?:blocked|unavailable|missing|need)\b'
+writes: {}

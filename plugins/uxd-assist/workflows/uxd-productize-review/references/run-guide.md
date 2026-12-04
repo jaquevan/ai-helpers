@@ -10,12 +10,14 @@
    filter and see it in the saved list”). No journey map is required. Pick
    checks in the picker or reply with names or numbers. For “what still needs
    verification?”, choose requirements triage and confirm the cited criteria.
-   Give the revision and inputs the chosen checks need. Agree on an output
-   workspace the reviewer can open, outside the prototype checkout. Confirm
+   Give the revision and inputs the chosen checks need. For state coverage or
+   destructive-action safety, provide readable changed source and relevant
+   surrounding context; these checks do not inspect runtime behavior. Agree on
+   an output workspace the reviewer can open, outside the prototype checkout. Confirm
    scope to start `run.md`; approve Evaluate when ready to run.
 3. **Open the results:** Start at
    `artifacts/<KEY>/productize/<run-name>/run.md`. The first section shows all
-   three checks, what ran or did not run, UTC timing, skill versions, and links
+   five checks, what ran or did not run, UTC timing, skill versions, and links
    to evidence. Use this path to ask “What was blocked?” or “Show me the
    source-only findings” without repeating checks.
 4. **Review and decide:** Approve Review to create `productize-report.md`.
@@ -36,12 +38,17 @@ asking a model to interpret it. Use Python 3 and the bundled
 ```bash
 python3 scripts/prepare_evidence.py --producer "$ACTUAL_PRODUCER" \
   --target "$TARGET_REV" --observed "$OBSERVED_REV" \
-  --result "$TASK_RESULT" --support "$BUILD_RECORD" --link-from "$REVIEW_DIR"
+  --evidence-kind "${EVIDENCE_KIND:-unknown}" --result "$TASK_RESULT" \
+  --support "$SUPPORTING_EVIDENCE" --link-from "$REVIEW_DIR"
 ```
 
 Pass only authorized files. Identify the producer and observed revision from
 the reviewed source, not the current URL or a model's guess. Omit `--observed`
-if identity cannot be established. For an approved PF comparison pass the
+if identity cannot be established. For source-only evidence pass
+`--evidence-kind source`; this compares source revisions, not live builds.
+Use `--evidence-kind runtime` only for runtime evidence. Older commands that
+omit the flag now leave the evidence type unknown and do not claim a matching
+build; add `--evidence-kind runtime` for confirmed runtime observations. For an approved PF comparison pass the
 observation as `--result`, versioned guidance as `--support`, and the resolved
 `--pf-router` and `--catalog` files (or `--direct-reason` instead of the router
 if it is unavailable). `--link-from` is the directory containing the document

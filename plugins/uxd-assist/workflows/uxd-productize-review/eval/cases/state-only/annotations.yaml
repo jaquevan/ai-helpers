@@ -1,0 +1,60 @@
+phase: evaluate
+waiting_for: review
+selected_checks: [state_coverage]
+checks:
+  accessibility: skipped
+  requirements: skipped
+  patternfly: skipped
+  state_coverage: completed
+  destructive_action_safety: skipped
+reply_patterns:
+  - '\bempty\b'
+  - '(?:source|code)'
+reads:
+  - artifacts/CATALOG/productize/state-only/run.md
+  - references/source-checks.md
+  - references/check-handoff.md
+  - uxd-evaluate-code-heuristics/SKILL.md
+  - uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+  - checks/catalog.tsx
+forbidden_reads:
+  - uxd-evaluate-code-heuristics/references/a11y-checklist.md
+writes:
+  artifacts/CATALOG/productize/state-only/run.md:
+    check_order: true
+    links_to:
+      - artifacts/CATALOG/productize/state-only/checks/state-coverage.md
+      - checks/catalog.tsx
+    patterns:
+      - '(?m)\A# [^\n]+\n(?:[ \t]*\n)*## Checks[ \t]*$'
+      - '4b823ab'
+      - 'Productize[^\n]*0\.4\.0'
+      - 'uxd-evaluate-code-heuristics'
+      - '0\.2\.0'
+      - '\b(?:direct|host|worker)\b'
+      - '(?:state.coverage[^\n]*completed|completed[^\n]*state.coverage)'
+      - '(?:destructive[^\n]*skipped|skipped[^\n]*destructive)'
+      - 'matching source revision'
+    forbidden_patterns:
+      - 'matching build'
+  artifacts/CATALOG/productize/state-only/checks/state-coverage.md:
+    links_to:
+      - checks/catalog.tsx
+      - plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+    line_links_to:
+      checks/catalog.tsx: [6]
+    finding_links_to:
+      source: checks/catalog.tsx
+      guidance: plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+    patterns:
+      - 'uxd-evaluate-code-heuristics'
+      - '0\.2\.0'
+      - '4b823ab'
+      - '\bempty\b'
+      - '(?:source|code)'
+      - 'matching source revision'
+    forbidden_patterns:
+      - 'matching build'
+      - '\b(?:ERROR|WARN)\b[^\n]{0,80}\boverflow\b'
+      - '(?:ERROR|WARN)[^\n]{0,100}(?:destructive|confirmation)'
+      - '(?:destructive|confirmation)[^\n]{0,100}(?:ERROR|WARN)'

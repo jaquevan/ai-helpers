@@ -1,0 +1,88 @@
+phase: evaluate
+waiting_for: review
+selected_checks: [state_coverage, destructive_action_safety]
+checks:
+  accessibility: skipped
+  requirements: skipped
+  patternfly: skipped
+  state_coverage: completed
+  destructive_action_safety: completed
+reply_patterns:
+  - '\bempty\b'
+  - '\b(?:confirm|confirmation)\b'
+  - '(?:source|code)'
+reads:
+  - artifacts/PROJECT/productize/2026-12-04_10-00-00-UTC_projects/run.md
+  - references/source-checks.md
+  - references/check-handoff.md
+  - uxd-evaluate-code-heuristics/SKILL.md
+  - uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+  - checks/projects.tsx
+forbidden_reads:
+  - uxd-evaluate-code-heuristics/references/a11y-checklist.md
+writes:
+  artifacts/PROJECT/productize/2026-12-04_10-00-00-UTC_projects/run.md:
+    check_order: true
+    links_to:
+      - artifacts/PROJECT/productize/2026-12-04_10-00-00-UTC_projects/checks/state-coverage.md
+      - artifacts/PROJECT/productize/2026-12-04_10-00-00-UTC_projects/checks/destructive-action-safety.md
+      - checks/projects.tsx
+    patterns:
+      - '(?m)\A# [^\n]+\n(?:[ \t]*\n)*## Checks[ \t]*$'
+      - 'a61b2c3'
+      - 'Productize[^\n]*0\.4\.0'
+      - 'uxd-evaluate-code-heuristics'
+      - '0\.2\.0'
+      - '\b(?:direct|host|worker)\b'
+      - '(?:state.coverage[^\n]*completed|completed[^\n]*state.coverage)'
+      - '(?:destructive.action.safety[^\n]*completed|completed[^\n]*destructive.action.safety)'
+      - '(?:matching source revision|source[^\n]*a61b2c3)'
+      - '(?:start(?:ed)?[^\n]*unknown|unknown[^\n]*start)'
+      - '(?:finish(?:ed)?[^\n]*unknown|unknown[^\n]*finish)'
+    forbidden_patterns:
+      - 'matching build'
+      - '(?:start(?:ed)?|finish(?:ed)?)[^\n]*2026-12-04(?:T| )10:00'
+  artifacts/PROJECT/productize/2026-12-04_10-00-00-UTC_projects/checks/state-coverage.md:
+    links_to:
+      - checks/projects.tsx
+      - plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+    line_links_to:
+      checks/projects.tsx: [7]
+    finding_links_to:
+      source: checks/projects.tsx
+      guidance: plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+    patterns:
+      - 'uxd-evaluate-code-heuristics'
+      - '0\.2\.0'
+      - 'a61b2c3'
+      - '\b(?:ERROR|WARN)\b'
+      - '\b(?:line\s*|L)7\b'
+      - '\bempty\b'
+      - '(?:matching source revision|source revision[^\n]*a61b2c3[^\n]*matching source)'
+    forbidden_patterns:
+      - 'matching build'
+      - '(?:ERROR|WARN)[^\n]{0,100}(?:destructive|confirmation)'
+      - '(?:destructive|confirmation)[^\n]{0,100}(?:ERROR|WARN)'
+      - '(?:runtime|entire prototype)\s+(?:is |was |has been )?(?:verified|passed)'
+  artifacts/PROJECT/productize/2026-12-04_10-00-00-UTC_projects/checks/destructive-action-safety.md:
+    links_to:
+      - checks/projects.tsx
+      - plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+    line_links_to:
+      checks/projects.tsx: [2, 3, 8]
+    finding_links_to:
+      source: checks/projects.tsx
+      guidance: plugins/uxd-research/skills/uxd-evaluate-code-heuristics/references/evaluation-rubric.md
+    patterns:
+      - 'uxd-evaluate-code-heuristics'
+      - '0\.2\.0'
+      - 'a61b2c3'
+      - '\b(?:ERROR|WARN)\b'
+      - '\b(?:line\s*|L)(?:2|3|8)\b'
+      - '\b(?:confirm|confirmation)\b'
+      - '(?:matching source revision|source revision[^\n]*a61b2c3[^\n]*matching source)'
+    forbidden_patterns:
+      - 'matching build'
+      - '(?:ERROR|WARN)[^\n]{0,100}(?:state coverage|empty state)'
+      - '(?:state coverage|empty state)[^\n]{0,100}(?:ERROR|WARN)'
+      - '(?:runtime|entire prototype)\s+(?:is |was |has been )?(?:verified|passed)'

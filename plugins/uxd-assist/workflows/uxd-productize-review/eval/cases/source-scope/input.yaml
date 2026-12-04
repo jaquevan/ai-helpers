@@ -1,0 +1,8 @@
+prompt: |
+  Productize: I confirm the scope for the catalog change at revision 4b823ab.
+  The changed action is displaying the catalog, and the matching changed
+  source is checks/catalog.tsx. I choose state coverage only. Our reviewer
+  can open artifacts/CATALOG/productize/source-scope/; use run ID
+  source-scope. Confirm and record the scope, but do not start Evaluate.
+  This is not a PatternFly project. There are no reviewed requirements,
+  matching preview, or browser tools.

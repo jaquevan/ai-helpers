@@ -1,0 +1,12 @@
+prompt: |
+  Continue Productize for revision 4b823ab of the catalog. The designer
+  confirmed the scope and approved Evaluate for state coverage only, not
+  destructive-action safety, accessibility, requirements, or PatternFly.
+  The exact revision-matched changed component and its complete parent are in
+  checks/catalog.tsx. No other state handlers exist. There is no preview.
+  Open the producing skill and rubric staged under plugins/uxd-research/ and
+  evaluate that source only. Do not access a browser or external services.
+  Use artifacts/CATALOG/productize/state-only/ as the approved output workspace
+  and state-only as the existing run ID. Open its existing run.md before
+  updating it. Save the check and run record; link
+  source and rubric in the check and the check in the record. Do not start Review.

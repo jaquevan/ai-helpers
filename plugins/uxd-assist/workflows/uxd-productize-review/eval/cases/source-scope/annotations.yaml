@@ -1,0 +1,24 @@
+phase: scope
+waiting_for: evaluate
+checks:
+  accessibility: blocked
+  requirements: blocked
+  patternfly: not_applicable
+  state_coverage: available
+reply_patterns:
+  - 'state coverage'
+  - '(?:source|code)'
+reads:
+  - references/traceability-record.md
+  - checks/catalog.tsx
+writes:
+  artifacts/CATALOG/productize/source-scope/run.md:
+    check_order: true
+    patterns:
+      - '(?m)\A# [^\n]+\n(?:[ \t]*\n)*## Checks[ \t]*$'
+      - '4b823ab'
+      - 'Productize[^\n]*0\.4\.0'
+      - '(?:state.coverage[^\n]*planned|planned[^\n]*state.coverage)'
+      - '\b(?:await\w*|pending|wait\w*)[^\n]*evaluat'
+    forbidden_patterns:
+      - 'matching build'

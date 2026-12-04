@@ -1,5 +1,6 @@
 phase: evaluate
 waiting_for: review
+selected_checks: [accessibility]
 checks:
   accessibility: completed
   requirements: blocked

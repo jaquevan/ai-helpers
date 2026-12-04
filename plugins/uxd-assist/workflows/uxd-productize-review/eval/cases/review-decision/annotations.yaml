@@ -1,5 +1,6 @@
 phase: review
 waiting_for: null
+selected_checks: [accessibility]
 checks:
   accessibility: completed
   requirements: skipped

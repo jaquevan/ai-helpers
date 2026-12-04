@@ -1,0 +1,6 @@
+prompt: |
+  Using uxd-evaluate-code-heuristics, review fixture.tsx with only the
+  destructive-action-safety dimension. Deleting the project is permanent.
+  Do not evaluate state coverage, accessibility or content. Cite the relevant
+  source line. Do not use a browser, run shell commands, or contact external
+  services.
